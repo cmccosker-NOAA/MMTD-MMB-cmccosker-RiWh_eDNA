@@ -1,7 +1,14 @@
+---
+output: html_document
+editor_options: 
+  chunk_output_type: console
+---
 # Preface {.unnumbered}
 
 ## Update renv lock file
-```{r, message = FALSE}
+```{r}
+#| output: false
+
 renv::snapshot()
 ```
 

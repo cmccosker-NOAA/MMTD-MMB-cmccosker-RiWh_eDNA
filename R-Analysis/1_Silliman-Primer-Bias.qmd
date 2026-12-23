@@ -5,9 +5,7 @@ editor_options:
 ---
 
 # Primer Bias {.unnumbered}
-## hello
-
-Evaluating primer bias for potential Rice's Whale prey species from Silliman et al. 2026 results. Study used two 12S rRNA gene markers (MiFish and Riaz) from 21 samples collected July 2019. Data sources:
+Evaluating primer bias for potential Rice's Whale prey species from @silliman2026 results. Study used two 12S rRNA gene markers (MiFish and Riaz) from 21 samples collected July 2019. Data sources:
 
 - Github: <https://github.com/aomlomics/rices-prey-edna>
 - Species read count data: <https://ipt-obis.gbif.us/resource?r=rices-diet-edna>
@@ -16,6 +14,8 @@ Evaluating primer bias for potential Rice's Whale prey species from Silliman et 
 
 ## Libraries
 ```{r}
+#| output: false
+
 library(tidyverse)
 library(gridExtra)
 library(ggpubr)
@@ -31,7 +31,7 @@ silliman.reads <-
          eventID = gsub(".*Riaz.*", "Riaz", eventID))
 ```
 
-### Subset to Rice's Whale Prey
+## Species Level
 Kiszka et al. 2023:
 
 - *Ariomma bondi* (Silver-rag driftfish)
@@ -44,6 +44,7 @@ Silliman et al. 2026:
 - *Baldwinella aureorubens* (Streamer bass)
 - *Parascombrops spinosus* (Keelcheek bass)
 
+### Subset to Rice's Whale Prey Species
 ```{r}
 rice.prey.species <-
   silliman.reads %>% 
@@ -53,22 +54,17 @@ rice.prey.species <-
            scientificName == "Neoepinnula americana" |
            scientificName == "Baldwinella aureorubens" |
            scientificName == "Parascombrops spinosus")
-
-rice.prey.genus <-
-  silliman.reads %>% 
-  filter(genus == "Ariomma" |
-           genus == "Diaphus" | 
-           genus == "Maurolicus" |
-           genus == "Neopinnula" |
-           genus == "Baldwinella" | 
-           genus == "Parascombrops")
 ```
 
-## Species Level
 
 ### Sum Raw Reads / Prey
 ```{r}
-rice.prey.species.sum.count <- 
+#| label: ReadCount-Species Bar Plot
+#| fig-width: 10
+#| fig-height: 6
+#| out-width: "80%"
+
+rice.prey.species.count.bar <- 
   rice.prey.species %>% 
   ggplot(., aes(x = scientificName, y = organismQuantity, fill = eventID)) + 
   geom_col(stat = "identity", position = "dodge") + 
@@ -79,12 +75,18 @@ rice.prey.species.sum.count <-
   theme_bw() + 
   theme(axis.text.x = element_text(angle = 45, hjust = 1),
         panel.grid = element_blank(),
-        strip.background = element_rect(fill = "white"))
-rice.prey.species.sum.count
+        text = element_text(size = 18))
+rice.prey.species.count.bar
 ```
 
-### Avg Raw Reads / Prey
+### Raw Reads / Prey
 ```{r}
+#| label: ReadCount-Species Boxplot
+#| fig-width: 10
+#| fig-height: 6
+#| out-width: "80%"
+
+
 rice.prey.species.box.count <- 
   rice.prey.species %>% 
   ggplot(., aes(x = scientificName, y = log(organismQuantity), fill = eventID)) + 
@@ -100,12 +102,16 @@ rice.prey.species.box.count <-
         strip.background = element_rect(fill = "white"),
         legend.position = "bottom",
         plot.title = element_text(hjust = 0.5),
-        text = element_text(size = 20))
-rice.prey.species.box.count
+        text = element_text(size = 18))
 ```
 
 ### Avg Relative Abundance / Prey
 ```{r}
+#| label: RelAb-Species Boxplot
+#| fig-width: 10
+#| fig-height: 6
+#| out-width: "80%"
+
 rice.prey.species.box.relab <-
   rice.prey.species %>% 
   mutate(relab = organismQuantity/sampleSizeValue) %>% 
@@ -122,12 +128,16 @@ rice.prey.species.box.relab <-
         strip.background = element_rect(fill = "white"),
         legend.position = "bottom",
         plot.title = element_text(hjust = 0.5),
-        text = element_text(size = 20))
-rice.prey.species.box.relab
+        text = element_text(size = 18))
 ```
 
 ### Combine Plots
 ```{r}
+#| label: Species Boxplots
+#| column: page-right
+#| fig-width: 16
+#| fig-height: 8
+
 primer.legend <- 
   get_legend(rice.prey.species.box.count) 
 
@@ -146,7 +156,6 @@ rice.prey.species.plots
 ```
 
 ### Detections / Species
-***left off here
 ```{r}
 rice.prey.species.detection <-
   rice.prey.species %>% 
@@ -164,7 +173,12 @@ rice.prey.species.detection <-
 
 #### Number Detections / Species
 ```{r}
-rice.prey.species.detection.box <- 
+#| label: Detections-Species Bar Plot
+#| fig-width: 10
+#| fig-height: 6
+#| out-width: "80%"
+
+rice.prey.species.detection.bar <- 
   rice.prey.species.detection %>% 
   group_by(scientificName, Primer) %>% 
   summarize(sum_detections = sum(Detection)) %>% 
@@ -181,12 +195,17 @@ rice.prey.species.detection.box <-
         strip.background = element_rect(fill = "white"),
         legend.position = "bottom",
         plot.title = element_text(hjust = 0.5),
-        text = element_text(size = 20))
-rice.prey.species.detection.box
+        text = element_text(size = 18))
+rice.prey.species.detection.bar
 ```
 
 #### Detection Heatmap
 ```{r}
+#| label: Detections-Species Heatmap
+#| fig-width: 12
+#| fig-height: 6
+#| column: page-right
+
 rice.prey.species.detection.heatmap <- 
   rice.prey.species.detection %>% 
   mutate(Variable = case_when(MiFish > 0 & Riaz == 0 ~ 1,
@@ -201,13 +220,26 @@ rice.prey.species.detection.heatmap <-
                     name = "Detection") +
   theme_bw() +
   theme(panel.grid = element_blank(), 
-        text = element_text(size = 16),
+        text = element_text(size = 18),
         axis.text.x = element_text(angle = 45, hjust = 1))
 
 rice.prey.species.detection.heatmap
 ```
 
 
+## Genus Level
+
+### Subset to Rice's Whale Prey Genera
+```{r}
+rice.prey.genus <-
+  silliman.reads %>% 
+  filter(genus == "Ariomma" |
+           genus == "Diaphus" | 
+           genus == "Maurolicus" |
+           genus == "Neopinnula" |
+           genus == "Baldwinella" | 
+           genus == "Parascombrops")
+```
 
 
 

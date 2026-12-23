@@ -7,17 +7,22 @@ book:
   date: Sys.Date()
   chapters:
     - index.qmd
-    - 1-Samples.qmd
-    - 2-SillimanPrimerBias.qmd
+    - 1_Silliman-Primer-Bias.qmd
+    - 2_eDNA-Samples.qmd
     - references.qmd
 
 bibliography: references.bib
 
 format:
   html:
+    toc: true
+    toc-location: left
     theme:
       - brite
       - brand
-
+    fig-align: "center"
+    fig-format: png
+    grid: 
+      body-width: 1200px
 
 
