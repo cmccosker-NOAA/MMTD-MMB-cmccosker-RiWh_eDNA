@@ -4,7 +4,7 @@
     "href": "index.html",
     "title": "R Analysis",
     "section": "",
-    "text": "Preface\nThis is a Quarto book.\nTo learn more about Quarto books visit https://quarto.org/docs/books.\n1 + 1\n\n[1] 2",
+    "text": "Preface",
     "crumbs": [
       "Preface"
     ]
@@ -14,29 +14,69 @@
     "href": "index.html#update-renv-lock-file",
     "title": "R Analysis",
     "section": "Update renv lock file",
-    "text": "Update renv lock file\n\nrenv::snapshot()\n\n- Lockfile written to \"~/work/MMTD-MMB-cmccosker-RiWh_eDNA/MMTD-MMB-cmccosker-RiWh_eDNA/R-Analysis/renv.lock\".",
+    "text": "Update renv lock file\n\nrenv::snapshot()",
     "crumbs": [
       "Preface"
     ]
   },
   {
-    "objectID": "intro.html",
-    "href": "intro.html",
-    "title": "1  eDNA Samples",
+    "objectID": "1_Silliman-Primer-Bias.html",
+    "href": "1_Silliman-Primer-Bias.html",
+    "title": "Primer Bias",
     "section": "",
-    "text": "1.1 Libraries\nlibrary(tidyverse)",
+    "text": "Libraries\nEvaluating primer bias for potential Rice’s Whale prey species from Silliman et al. (2026) results. Study used two 12S rRNA gene markers (MiFish and Riaz) from 21 samples collected July 2019. Data sources:\nlibrary(tidyverse)\nlibrary(gridExtra)\nlibrary(ggpubr)",
     "crumbs": [
-      "<span class='chapter-number'>1</span>  <span class='chapter-title'>eDNA Samples</span>"
+      "Primer Bias"
     ]
   },
   {
-    "objectID": "summary.html",
-    "href": "summary.html",
-    "title": "2  Summary",
-    "section": "",
-    "text": "In summary, this book has no content whatsoever.\n\n1 + 1\n\n[1] 2",
+    "objectID": "1_Silliman-Primer-Bias.html#data",
+    "href": "1_Silliman-Primer-Bias.html#data",
+    "title": "Primer Bias",
+    "section": "Data",
+    "text": "Data\n\nsilliman.reads &lt;- \n  read.table(\"input data/silliman/occurrence.txt\", sep = \"\\t\", header = TRUE) %&gt;% \n  select(materialSampleID, eventID, organismQuantity, sampleSizeValue, \n         verbatimTaxonRank, family, genus, scientificName) %&gt;% \n  mutate(eventID = gsub(\".*MiFish.*\", \"MiFish\", eventID),\n         eventID = gsub(\".*Riaz.*\", \"Riaz\", eventID))",
     "crumbs": [
-      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Summary</span>"
+      "Primer Bias"
+    ]
+  },
+  {
+    "objectID": "1_Silliman-Primer-Bias.html#species-level",
+    "href": "1_Silliman-Primer-Bias.html#species-level",
+    "title": "Primer Bias",
+    "section": "Species Level",
+    "text": "Species Level\nKiszka et al. 2023:\n\nAriomma bondi (Silver-rag driftfish)\nDiaphus dumerilii (Dumeril’s lanternfish)\nMaurolicus weitzmani (Atlantic pearlside)\n\nSilliman et al. 2026:\n\nNeoepinnula americana (American sackfish)\nBaldwinella aureorubens (Streamer bass)\nParascombrops spinosus (Keelcheek bass)\n\n\nSubset to Rice’s Whale Prey Species\n\nrice.prey.species &lt;-\n  silliman.reads %&gt;% \n  filter(scientificName == \"Ariomma bondi\" |\n           scientificName == \"Diaphus dumerilii\" |\n           scientificName == \"Maurolicus weitzmani\" |\n           scientificName == \"Neoepinnula americana\" |\n           scientificName == \"Baldwinella aureorubens\" |\n           scientificName == \"Parascombrops spinosus\")\n\n\n\nSum Raw Reads / Prey\n\nrice.prey.species.count.bar &lt;- \n  rice.prey.species %&gt;% \n  ggplot(., aes(x = scientificName, y = organismQuantity, fill = eventID)) + \n  geom_col(stat = \"identity\", position = \"dodge\") + \n  scale_fill_manual(values = c(\"#1D7874\", \"#A0BBB5\")) +\n  labs(x = NULL, \n       y = \"Raw Read Count\",\n       fill = \"Primer\") + \n  theme_bw() + \n  theme(axis.text.x = element_text(angle = 45, hjust = 1),\n        panel.grid = element_blank(),\n        text = element_text(size = 18))\nrice.prey.species.count.bar\n\n\n\n\n\n\n\n\n\n\nRaw Reads / Prey\n\nrice.prey.species.box.count &lt;- \n  rice.prey.species %&gt;% \n  ggplot(., aes(x = scientificName, y = log(organismQuantity), fill = eventID)) + \n  geom_boxplot() + \n  scale_fill_manual(values = c(\"#1D7874\", \"#A0BBB5\")) +\n  labs(x = NULL, \n       y = \"log(Raw Reads)\",\n       fill = \"Primer\",\n       title = \"Raw Read Counts\") + \n  theme_bw() + \n  theme(axis.text.x = element_text(angle = 45, hjust = 1),\n        panel.grid = element_blank(),\n        strip.background = element_rect(fill = \"white\"),\n        legend.position = \"bottom\",\n        plot.title = element_text(hjust = 0.5),\n        text = element_text(size = 18))\n\n\n\nAvg Relative Abundance / Prey\n\nrice.prey.species.box.relab &lt;-\n  rice.prey.species %&gt;% \n  mutate(relab = organismQuantity/sampleSizeValue) %&gt;% \n  ggplot(., aes(x = scientificName, y = log(relab), fill = eventID)) + \n  geom_boxplot() + \n  scale_fill_manual(values = c(\"#1D7874\", \"#A0BBB5\")) +\n  labs(x = NULL, \n       y = \"log(Relative Abundance)\",\n       fill = \"Primer\",\n       title = \"Relative Abundance\") + \n  theme_bw() + \n  theme(axis.text.x = element_text(angle = 45, hjust = 1),\n        panel.grid = element_blank(),\n        strip.background = element_rect(fill = \"white\"),\n        legend.position = \"bottom\",\n        plot.title = element_text(hjust = 0.5),\n        text = element_text(size = 18))\n\n\n\nCombine Plots\n\nprimer.legend &lt;- \n  get_legend(rice.prey.species.box.count) \n\nrice.prey.species.box.count &lt;-\n  rice.prey.species.box.count + \n  theme(legend.position = \"none\") \n\nrice.prey.species.box.relab &lt;- \n  rice.prey.species.box.relab + \n  theme(legend.position = \"none\") \n\nrice.prey.species.plots &lt;- \n  ggarrange(arrangeGrob(arrangeGrob(rice.prey.species.box.count, rice.prey.species.box.relab, ncol = 2),\n                        arrangeGrob(primer.legend, ncol = 1), ncol = 1, heights = c(9, 1)))\nrice.prey.species.plots\n\n\n\n\n\n\n\n\n\n\nDetections / Species\n\nrice.prey.species.detection &lt;-\n  rice.prey.species %&gt;% \n  select(materialSampleID, scientificName, organismQuantity, eventID) %&gt;% \n  aggregate(organismQuantity ~ ., sum) %&gt;% \n  pivot_wider(id_cols = c(materialSampleID, scientificName),\n              names_from = \"eventID\", values_from = \"organismQuantity\",\n              values_fill = 0) %&gt;% \n  mutate(Det_MiFish = ifelse(MiFish &gt; 0, \"1\", \"0\"),\n         Det_Riaz = ifelse(Riaz &gt; 0, \"1\", \"0\")) %&gt;% \n  pivot_longer(cols = c(Det_MiFish, Det_Riaz),\n               names_to = \"Primer\", values_to = \"Detection\") %&gt;% \n  mutate(Detection = as.numeric(Detection)) \n\n\nNumber Detections / Species\n\nrice.prey.species.detection.bar &lt;- \n  rice.prey.species.detection %&gt;% \n  group_by(scientificName, Primer) %&gt;% \n  summarize(sum_detections = sum(Detection)) %&gt;% \n  ggplot(., aes(x = scientificName, y = sum_detections, fill = Primer)) +\n  geom_col(position = \"dodge\") + \n  scale_fill_manual(values = c(\"#1D7874\", \"#A0BBB5\")) +\n  labs(x = NULL, \n       y = \"# Detections\",\n       fill = \"Primer\",\n       title = \"Detections\") + \n  theme_bw() + \n  theme(axis.text.x = element_text(angle = 45, hjust = 1),\n        panel.grid = element_blank(),\n        strip.background = element_rect(fill = \"white\"),\n        legend.position = \"bottom\",\n        plot.title = element_text(hjust = 0.5),\n        text = element_text(size = 18))\n\n`summarise()` has regrouped the output.\nℹ Summaries were computed grouped by scientificName and Primer.\nℹ Output is grouped by scientificName.\nℹ Use `summarise(.groups = \"drop_last\")` to silence this message.\nℹ Use `summarise(.by = c(scientificName, Primer))` for per-operation grouping\n  (`?dplyr::dplyr_by`) instead.\n\nrice.prey.species.detection.bar\n\n\n\n\n\n\n\n\n\n\nDetection Heatmap\n\nrice.prey.species.detection.heatmap &lt;- \n  rice.prey.species.detection %&gt;% \n  mutate(Variable = case_when(MiFish &gt; 0 & Riaz == 0 ~ 1,\n                              MiFish == 0 & Riaz &gt; 0 ~ 2,\n                              MiFish &gt; 0 & Riaz &gt; 0 ~ 3,\n                              TRUE ~ NA)) %&gt;% \n  complete(materialSampleID, scientificName, Primer, fill = list(Variable = 0)) %&gt;% \n  ggplot(., aes(x = materialSampleID, y = scientificName, fill = factor(Variable))) + \n  geom_tile() + \n  scale_fill_manual(values = c(\"gray0\", \"#1D7874\", \"#A0BBB5\", \"gray20\"),\n                    labels = c(\"None\", \"MiFish\", \"Riaz\", \"Both\"),\n                    name = \"Detection\") +\n  theme_bw() +\n  theme(panel.grid = element_blank(), \n        text = element_text(size = 18),\n        axis.text.x = element_text(angle = 45, hjust = 1))\n\nrice.prey.species.detection.heatmap",
+    "crumbs": [
+      "Primer Bias"
+    ]
+  },
+  {
+    "objectID": "1_Silliman-Primer-Bias.html#genus-level",
+    "href": "1_Silliman-Primer-Bias.html#genus-level",
+    "title": "Primer Bias",
+    "section": "Genus Level",
+    "text": "Genus Level\n\nSubset to Rice’s Whale Prey Genera\n\nrice.prey.genus &lt;-\n  silliman.reads %&gt;% \n  filter(genus == \"Ariomma\" |\n           genus == \"Diaphus\" | \n           genus == \"Maurolicus\" |\n           genus == \"Neopinnula\" |\n           genus == \"Baldwinella\" | \n           genus == \"Parascombrops\")\n\n\n\n\n\nSilliman, Katherine, Lynsey A Wilcox Talbot, Mary Applegate, et al. 2026. “Evaluating Prey Availability for the Rice’s Whale (Balaenoptera Ricei) Based on Environmental DNA.” Ecology and Evolution 16 (1): e72789.",
+    "crumbs": [
+      "Primer Bias"
+    ]
+  },
+  {
+    "objectID": "2_eDNA-Samples.html",
+    "href": "2_eDNA-Samples.html",
+    "title": "eDNA Samples",
+    "section": "",
+    "text": "Libraries\nlibrary(tidyverse)",
+    "crumbs": [
+      "eDNA Samples"
+    ]
+  },
+  {
+    "objectID": "references.html",
+    "href": "references.html",
+    "title": "References",
+    "section": "",
+    "text": "Silliman, Katherine, Lynsey A Wilcox Talbot, Mary Applegate, et al.\n2026. “Evaluating Prey Availability for the Rice’s Whale\n(Balaenoptera Ricei) Based on Environmental DNA.” Ecology and\nEvolution 16 (1): e72789.",
+    "crumbs": [
+      "References"
     ]
   }
 ]
