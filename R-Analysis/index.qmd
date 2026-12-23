@@ -9,7 +9,7 @@ To learn more about Quarto books visit <https://quarto.org/docs/books>.
 ```
 
 ## Update renv lock file
-```{r}
+```{r, message = FALSE}
 renv::snapshot()
 ```
 

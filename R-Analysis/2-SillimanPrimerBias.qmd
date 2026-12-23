@@ -1,0 +1,215 @@
+---
+output: html_document
+editor_options: 
+  chunk_output_type: console
+---
+
+# Primer Bias {.unnumbered}
+
+Evaluating primer bias for potential Rice's Whale prey species from Silliman et al. 2026 results. Study used two 12S rRNA gene markers (MiFish and Riaz) from 21 samples collected July 2019. Data sources:
+
+- Github: <https://github.com/aomlomics/rices-prey-edna>
+- Species read count data: <https://ipt-obis.gbif.us/resource?r=rices-diet-edna>
+- Environmental, trawl, and visual data: <https://doi.org/10.25921/52w6-4c18>
+
+
+## Libraries
+```{r}
+library(tidyverse)
+library(gridExtra)
+library(ggpubr)
+```
+
+## Data
+```{r}
+silliman.reads <- 
+  read.table("input data/silliman/occurrence.txt", sep = "\t", header = TRUE) %>% 
+  select(materialSampleID, eventID, organismQuantity, sampleSizeValue, 
+         verbatimTaxonRank, family, genus, scientificName) %>% 
+  mutate(eventID = gsub(".*MiFish.*", "MiFish", eventID),
+         eventID = gsub(".*Riaz.*", "Riaz", eventID))
+```
+
+### Subset to Rice's Whale Prey
+Kiszka et al. 2023:
+
+- *Ariomma bondi* (Silver-rag driftfish)
+- *Diaphus dumerilii* (Dumeril's lanternfish)
+- *Maurolicus weitzmani* (Atlantic pearlside)
+
+Silliman et al. 2026:
+
+- *Neoepinnula americana* (American sackfish)
+- *Baldwinella aureorubens* (Streamer bass)
+- *Parascombrops spinosus* (Keelcheek bass)
+
+```{r}
+rice.prey.species <-
+  silliman.reads %>% 
+  filter(scientificName == "Ariomma bondi" |
+           scientificName == "Diaphus dumerilii" |
+           scientificName == "Maurolicus weitzmani" |
+           scientificName == "Neoepinnula americana" |
+           scientificName == "Baldwinella aureorubens" |
+           scientificName == "Parascombrops spinosus")
+
+rice.prey.genus <-
+  silliman.reads %>% 
+  filter(genus == "Ariomma" |
+           genus == "Diaphus" | 
+           genus == "Maurolicus" |
+           genus == "Neopinnula" |
+           genus == "Baldwinella" | 
+           genus == "Parascombrops")
+```
+
+## Species Level
+
+### Sum Raw Reads / Prey
+```{r}
+rice.prey.species.sum.count <- 
+  rice.prey.species %>% 
+  ggplot(., aes(x = scientificName, y = organismQuantity, fill = eventID)) + 
+  geom_col(stat = "identity", position = "dodge") + 
+  scale_fill_manual(values = c("#1D7874", "#A0BBB5")) +
+  labs(x = NULL, 
+       y = "Raw Read Count",
+       fill = "Primer") + 
+  theme_bw() + 
+  theme(axis.text.x = element_text(angle = 45, hjust = 1),
+        panel.grid = element_blank(),
+        strip.background = element_rect(fill = "white"))
+rice.prey.species.sum.count
+```
+
+### Avg Raw Reads / Prey
+```{r}
+rice.prey.species.box.count <- 
+  rice.prey.species %>% 
+  ggplot(., aes(x = scientificName, y = log(organismQuantity), fill = eventID)) + 
+  geom_boxplot() + 
+  scale_fill_manual(values = c("#1D7874", "#A0BBB5")) +
+  labs(x = NULL, 
+       y = "log(Raw Reads)",
+       fill = "Primer",
+       title = "Raw Read Counts") + 
+  theme_bw() + 
+  theme(axis.text.x = element_text(angle = 45, hjust = 1),
+        panel.grid = element_blank(),
+        strip.background = element_rect(fill = "white"),
+        legend.position = "bottom",
+        plot.title = element_text(hjust = 0.5),
+        text = element_text(size = 20))
+rice.prey.species.box.count
+```
+
+### Avg Relative Abundance / Prey
+```{r}
+rice.prey.species.box.relab <-
+  rice.prey.species %>% 
+  mutate(relab = organismQuantity/sampleSizeValue) %>% 
+  ggplot(., aes(x = scientificName, y = log(relab), fill = eventID)) + 
+  geom_boxplot() + 
+  scale_fill_manual(values = c("#1D7874", "#A0BBB5")) +
+  labs(x = NULL, 
+       y = "log(Relative Abundance)",
+       fill = "Primer",
+       title = "Relative Abundance") + 
+  theme_bw() + 
+  theme(axis.text.x = element_text(angle = 45, hjust = 1),
+        panel.grid = element_blank(),
+        strip.background = element_rect(fill = "white"),
+        legend.position = "bottom",
+        plot.title = element_text(hjust = 0.5),
+        text = element_text(size = 20))
+rice.prey.species.box.relab
+```
+
+### Combine Plots
+```{r}
+primer.legend <- 
+  get_legend(rice.prey.species.box.count) 
+
+rice.prey.species.box.count <-
+  rice.prey.species.box.count + 
+  theme(legend.position = "none") 
+
+rice.prey.species.box.relab <- 
+  rice.prey.species.box.relab + 
+  theme(legend.position = "none") 
+
+rice.prey.species.plots <- 
+  ggarrange(arrangeGrob(arrangeGrob(rice.prey.species.box.count, rice.prey.species.box.relab, ncol = 2),
+                        arrangeGrob(primer.legend, ncol = 1), ncol = 1, heights = c(9, 1)))
+rice.prey.species.plots
+```
+
+### Detections / Species
+***left off here
+```{r}
+rice.prey.species.detection <-
+  rice.prey.species %>% 
+  select(materialSampleID, scientificName, organismQuantity, eventID) %>% 
+  aggregate(organismQuantity ~ ., sum) %>% 
+  pivot_wider(id_cols = c(materialSampleID, scientificName),
+              names_from = "eventID", values_from = "organismQuantity",
+              values_fill = 0) %>% 
+  mutate(Det_MiFish = ifelse(MiFish > 0, "1", "0"),
+         Det_Riaz = ifelse(Riaz > 0, "1", "0")) %>% 
+  pivot_longer(cols = c(Det_MiFish, Det_Riaz),
+               names_to = "Primer", values_to = "Detection") %>% 
+  mutate(Detection = as.numeric(Detection)) 
+```
+
+#### Number Detections / Species
+```{r}
+rice.prey.species.detection.box <- 
+  rice.prey.species.detection %>% 
+  group_by(scientificName, Primer) %>% 
+  summarize(sum_detections = sum(Detection)) %>% 
+  ggplot(., aes(x = scientificName, y = sum_detections, fill = Primer)) +
+  geom_col(position = "dodge") + 
+  scale_fill_manual(values = c("#1D7874", "#A0BBB5")) +
+  labs(x = NULL, 
+       y = "# Detections",
+       fill = "Primer",
+       title = "Detections") + 
+  theme_bw() + 
+  theme(axis.text.x = element_text(angle = 45, hjust = 1),
+        panel.grid = element_blank(),
+        strip.background = element_rect(fill = "white"),
+        legend.position = "bottom",
+        plot.title = element_text(hjust = 0.5),
+        text = element_text(size = 20))
+rice.prey.species.detection.box
+```
+
+#### Detection Heatmap
+```{r}
+rice.prey.species.detection.heatmap <- 
+  rice.prey.species.detection %>% 
+  mutate(Variable = case_when(MiFish > 0 & Riaz == 0 ~ 1,
+                              MiFish == 0 & Riaz > 0 ~ 2,
+                              MiFish > 0 & Riaz > 0 ~ 3,
+                              TRUE ~ NA)) %>% 
+  complete(materialSampleID, scientificName, Primer, fill = list(Variable = 0)) %>% 
+  ggplot(., aes(x = materialSampleID, y = scientificName, fill = factor(Variable))) + 
+  geom_tile() + 
+  scale_fill_manual(values = c("gray0", "#1D7874", "#A0BBB5", "gray20"),
+                    labels = c("None", "MiFish", "Riaz", "Both"),
+                    name = "Detection") +
+  theme_bw() +
+  theme(panel.grid = element_blank(), 
+        text = element_text(size = 16),
+        axis.text.x = element_text(angle = 45, hjust = 1))
+
+rice.prey.species.detection.heatmap
+```
+
+
+
+
+
+
+
+

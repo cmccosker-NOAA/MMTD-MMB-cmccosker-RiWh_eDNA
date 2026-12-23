@@ -3,7 +3,7 @@ output: html_document
 editor_options: 
   chunk_output_type: console
 ---
-# eDNA Samples
+# eDNA Samples {.unnumbered}
 
 ## Libraries
 ```{r, message = FALSE}
