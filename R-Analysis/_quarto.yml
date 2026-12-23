@@ -3,12 +3,12 @@ project:
 
 book:
   title: "R Analysis"
-  author: "Norah Jones"
-  date: "11/27/2026"
+  author: "Christina McCosker"
+  date: Sys.Date()
   chapters:
     - index.qmd
-    - 1-intro.qmd
-    - 2-summary.qmd
+    - 1-Samples.qmd
+    - 2-SillimanPrimerBias.qmd
     - references.qmd
 
 bibliography: references.bib
