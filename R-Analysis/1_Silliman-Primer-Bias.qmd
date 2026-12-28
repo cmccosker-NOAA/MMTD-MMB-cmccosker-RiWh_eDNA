@@ -364,7 +364,7 @@ grid.arrange(arrangeGrob(rice.prey.species.detection.bar, rice.prey.genus.detect
 
 grid.arrange(arrangeGrob(rice.prey.species.detection.heatmap, rice.prey.genus.detection.heatmap, 
                          ncol = 2, widths = c(10.5, 9)),
-             arrangeGrob(primer.legend, ncol = 1), 
+             arrangeGrob(heatmap.legend, ncol = 1), 
              ncol = 1, heights = c(9, 1),
              top = textGrob("Detection Distribution", gp = gpar(fontsize = 18)))
 ```
