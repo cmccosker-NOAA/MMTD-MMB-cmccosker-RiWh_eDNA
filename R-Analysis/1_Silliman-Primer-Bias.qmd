@@ -19,6 +19,7 @@ Evaluating primer bias for potential Rice's Whale prey species from @silliman202
 library(tidyverse)
 library(gridExtra)
 library(ggpubr)
+library(grid)
 ```
 
 ## Data
@@ -53,176 +54,131 @@ rice.prey.species <-
            scientificName == "Maurolicus weitzmani" |
            scientificName == "Neoepinnula americana" |
            scientificName == "Baldwinella aureorubens" |
-           scientificName == "Parascombrops spinosus")
+           scientificName == "Parascombrops spinosus") %>% 
+  select(materialSampleID, sampleSizeValue, eventID, scientificName, organismQuantity) %>% 
+  aggregate(organismQuantity ~ materialSampleID + sampleSizeValue + eventID + scientificName, sum) 
 ```
 
 
 ### Sum Raw Reads / Prey
 ```{r}
-#| label: ReadCount-Species Bar Plot
-#| fig-width: 10
-#| fig-height: 7
-#| out-width: "80%"
-
 rice.prey.species.count.bar <- 
   rice.prey.species %>% 
   ggplot(., aes(x = scientificName, y = organismQuantity, fill = eventID)) + 
   geom_col(stat = "identity", position = "dodge") + 
   scale_fill_manual(values = c("#1D7874", "#A0BBB5")) +
-  labs(x = NULL, 
-       y = "Raw Read Count",
+  labs(x = "Species", 
+       y = "# Reads",
        fill = "Primer") + 
   theme_bw() + 
   theme(axis.text.x = element_text(angle = 45, hjust = 1),
         panel.grid = element_blank(),
-        text = element_text(size = 18))
-rice.prey.species.count.bar
+        text = element_text(size = 18),
+        legend.position = "bottom")
+
+primer.legend <- 
+  get_legend(rice.prey.species.count.bar)
+
+rice.prey.species.count.bar <- 
+  rice.prey.species.count.bar + 
+  theme(legend.position = "none")
 ```
 
 ### Raw Reads / Prey
 ```{r}
-#| label: ReadCount-Species Boxplot
-#| out-width: "80%"
-
 rice.prey.species.box.count <- 
   rice.prey.species %>% 
   ggplot(., aes(x = scientificName, y = log(organismQuantity), fill = eventID)) + 
   geom_boxplot() + 
   scale_fill_manual(values = c("#1D7874", "#A0BBB5")) +
-  labs(x = NULL, 
+  labs(x = "Species", 
        y = "log(Raw Reads)",
-       fill = "Primer",
-       title = "Raw Read Counts") + 
+       fill = "Primer") + 
   theme_bw() + 
   theme(axis.text.x = element_text(angle = 45, hjust = 1),
         panel.grid = element_blank(),
-        strip.background = element_rect(fill = "white"),
-        legend.position = "bottom",
-        plot.title = element_text(hjust = 0.5),
+        legend.position = "none",
         text = element_text(size = 18))
 ```
 
-### Avg Relative Abundance / Prey
+### Relative Abundance / Prey
 ```{r}
-#| label: RelAb-Species Boxplot
-#| out-width: "80%"
-
 rice.prey.species.box.relab <-
   rice.prey.species %>% 
   mutate(relab = organismQuantity/sampleSizeValue) %>% 
   ggplot(., aes(x = scientificName, y = log(relab), fill = eventID)) + 
   geom_boxplot() + 
   scale_fill_manual(values = c("#1D7874", "#A0BBB5")) +
-  labs(x = NULL, 
+  labs(x = "Species", 
        y = "log(Relative Abundance)",
-       fill = "Primer",
-       title = "Relative Abundance") + 
+       fill = "Primer") + 
   theme_bw() + 
   theme(axis.text.x = element_text(angle = 45, hjust = 1),
         panel.grid = element_blank(),
-        strip.background = element_rect(fill = "white"),
-        legend.position = "bottom",
-        plot.title = element_text(hjust = 0.5),
+        legend.position = "none",
         text = element_text(size = 18))
 ```
 
-### Combine Plots
-```{r}
-#| label: Species Boxplots
-#| column: page-right
-#| fig-width: 16
-#| fig-height: 8
-
-primer.legend <- 
-  get_legend(rice.prey.species.box.count) 
-
-rice.prey.species.box.count <-
-  rice.prey.species.box.count + 
-  theme(legend.position = "none") 
-
-rice.prey.species.box.relab <- 
-  rice.prey.species.box.relab + 
-  theme(legend.position = "none") 
-
-rice.prey.species.plots <- 
-  ggarrange(arrangeGrob(arrangeGrob(rice.prey.species.box.count, rice.prey.species.box.relab, ncol = 2),
-                        arrangeGrob(primer.legend, ncol = 1), ncol = 1, heights = c(9, 1)))
-rice.prey.species.plots
-```
 
 ### Detections / Species
 ```{r}
 rice.prey.species.detection <-
   rice.prey.species %>% 
-  select(materialSampleID, scientificName, organismQuantity, eventID) %>% 
-  aggregate(organismQuantity ~ ., sum) %>% 
-  pivot_wider(id_cols = c(materialSampleID, scientificName),
-              names_from = "eventID", values_from = "organismQuantity",
-              values_fill = 0) %>% 
-  mutate(Det_MiFish = ifelse(MiFish > 0, "1", "0"),
-         Det_Riaz = ifelse(Riaz > 0, "1", "0")) %>% 
-  pivot_longer(cols = c(Det_MiFish, Det_Riaz),
-               names_to = "Primer", values_to = "Detection") %>% 
-  mutate(Detection = as.numeric(Detection)) 
+  mutate(Detection = ifelse(organismQuantity > 0, 1, 0)) %>% 
+  select(-sampleSizeValue) %>% 
+  complete(materialSampleID, scientificName, eventID, 
+           fill = list(Detection = 0, organismQuantity = 0)) 
 ```
 
 #### Number Detections / Species
 ```{r}
-#| label: Detections-Species Bar Plot
-#| fig-width: 10
-#| fig-height: 7
-#| out-width: "80%"
+#| message: false
 
 rice.prey.species.detection.bar <- 
   rice.prey.species.detection %>% 
-  group_by(scientificName, Primer) %>% 
+  group_by(scientificName, eventID) %>% 
   summarize(sum_detections = sum(Detection)) %>% 
-  ggplot(., aes(x = scientificName, y = sum_detections, fill = Primer)) +
+  ggplot(., aes(x = scientificName, y = sum_detections, fill = eventID)) +
   geom_col(position = "dodge") + 
   scale_fill_manual(values = c("#1D7874", "#A0BBB5")) +
-  labs(x = NULL, 
-       y = "# Detections",
-       fill = "Primer",
-       title = "Detections") + 
+  labs(x = "Species", 
+       y = "# Detections") + 
   theme_bw() + 
   theme(axis.text.x = element_text(angle = 45, hjust = 1),
         panel.grid = element_blank(),
-        strip.background = element_rect(fill = "white"),
-        legend.position = "bottom",
-        plot.title = element_text(hjust = 0.5),
+        legend.position = "none",
         text = element_text(size = 18))
-rice.prey.species.detection.bar
 ```
 
 #### Detection Heatmap
 ```{r}
-#| label: Detections-Species Heatmap
-#| fig-width: 12
-#| fig-height: 8
-#| column: page-right
-
 rice.prey.species.detection.heatmap <- 
   rice.prey.species.detection %>% 
+  pivot_wider(id_cols = c(materialSampleID, scientificName),
+              names_from = eventID, values_from = organismQuantity) %>% 
   mutate(Variable = case_when(MiFish > 0 & Riaz == 0 ~ 1,
                               MiFish == 0 & Riaz > 0 ~ 2,
                               MiFish > 0 & Riaz > 0 ~ 3,
-                              TRUE ~ NA)) %>% 
-  complete(materialSampleID, scientificName, Primer, fill = list(Variable = 0)) %>% 
+                              TRUE ~ 0)) %>% 
   ggplot(., aes(x = materialSampleID, y = scientificName, fill = factor(Variable))) + 
   geom_tile() + 
   scale_fill_manual(values = c("gray90", "#1D7874", "#A0BBB5", "gray30"),
                     labels = c("None", "MiFish", "Riaz", "Both"),
                     name = "Detection") +
   labs(x = "Sample", 
-       y = NULL,
-       title = "Primer Detections per Species") +
+       y = NULL) +
   theme_bw() +
   theme(panel.grid = element_blank(), 
         text = element_text(size = 18),
         axis.text.x = element_text(angle = 45, hjust = 1),
-        plot.title = element_text(hjust = 0.5))
+        legend.position = "bottom")
 
-rice.prey.species.detection.heatmap
+heatmap.legend <- 
+  get_legend(rice.prey.species.detection.heatmap)
+
+rice.prey.species.detection.heatmap <- 
+  rice.prey.species.detection.heatmap + 
+  theme(legend.position = "none")
 ```
 
 
@@ -235,7 +191,7 @@ rice.prey.genus <-
   filter(genus == "Ariomma" |
            genus == "Diaphus" | 
            genus == "Maurolicus" |
-           genus == "Neopinnula" |
+           genus == "Neoepinnula" |
            genus == "Baldwinella" | 
            genus == "Parascombrops") %>% 
   select(materialSampleID, sampleSizeValue, eventID, genus, organismQuantity) %>% 
@@ -244,98 +200,55 @@ rice.prey.genus <-
 
 ### Sum Raw Reads / Prey
 ```{r}
-#| label: ReadCount-Genus Bar Plot
-#| fig-width: 10
-#| fig-height: 7
-#| out-width: "80%"
-
 rice.prey.genus.count.bar <- 
   rice.prey.genus %>% 
   ggplot(., aes(x = genus, y = organismQuantity, fill = eventID)) + 
   geom_col(stat = "identity", position = "dodge") + 
   scale_fill_manual(values = c("#1D7874", "#A0BBB5")) +
-  labs(x = NULL, 
-       y = "Raw Read Count",
-       fill = "Primer") + 
+  labs(x = "Genus", 
+       y = "# Reads") + 
   theme_bw() + 
   theme(axis.text.x = element_text(angle = 45, hjust = 1),
         panel.grid = element_blank(),
-        text = element_text(size = 18))
-rice.prey.genus.count.bar
+        text = element_text(size = 18),
+        legend.position = "none")
 ```
 
 ### Raw Reads / Prey
 ```{r}
-#| label: ReadCount-Genus Boxplot
-#| out-width: "80%"
-
 rice.prey.genus.box.count <- 
   rice.prey.genus %>% 
   ggplot(., aes(x = genus, y = log(organismQuantity), fill = eventID)) + 
   geom_boxplot() + 
   scale_fill_manual(values = c("#1D7874", "#A0BBB5")) +
-  labs(x = NULL, 
-       y = "log(Raw Reads)",
-       fill = "Primer",
-       title = "Raw Read Counts") + 
+  labs(x = "Genus", 
+       y = "log(Raw Reads)") + 
   theme_bw() + 
   theme(axis.text.x = element_text(angle = 45, hjust = 1),
         panel.grid = element_blank(),
-        strip.background = element_rect(fill = "white"),
-        legend.position = "bottom",
-        plot.title = element_text(hjust = 0.5),
+        legend.position = "none",
         text = element_text(size = 18))
 ```
 
-### Avg Relative Abundance / Prey
+### Relative Abundance / Prey
 ```{r}
-#| label: RelAb-Genus Boxplot
-#| out-width: "80%"
-
 rice.prey.genus.box.relab <-
   rice.prey.genus %>% 
   mutate(relab = organismQuantity/sampleSizeValue) %>% 
   ggplot(., aes(x = genus, y = log(relab), fill = eventID)) + 
   geom_boxplot() + 
   scale_fill_manual(values = c("#1D7874", "#A0BBB5")) +
-  labs(x = NULL, 
-       y = "log(Relative Abundance)",
-       fill = "Primer",
-       title = "Relative Abundance") + 
+  labs(x = "Genus", 
+       y = "log(Relative Abundance)") + 
   theme_bw() + 
   theme(axis.text.x = element_text(angle = 45, hjust = 1),
         panel.grid = element_blank(),
-        strip.background = element_rect(fill = "white"),
-        legend.position = "bottom",
-        plot.title = element_text(hjust = 0.5),
+        legend.position = "none",
         text = element_text(size = 18))
 ```
 
-### Combine Plots
-```{r}
-#| label: Genus Boxplots
-#| column: page-right
-#| fig-width: 16
-#| fig-height: 8
 
-primer.legend <- 
-  get_legend(rice.prey.genus.box.count) 
-
-rice.prey.genus.box.count <-
-  rice.prey.genus.box.count + 
-  theme(legend.position = "none") 
-
-rice.prey.genus.box.relab <- 
-  rice.prey.genus.box.relab + 
-  theme(legend.position = "none") 
-
-rice.prey.genus.plots <- 
-  ggarrange(arrangeGrob(arrangeGrob(rice.prey.genus.box.count, rice.prey.genus.box.relab, ncol = 2),
-                        arrangeGrob(primer.legend, ncol = 1), ncol = 1, heights = c(9, 1)))
-rice.prey.genus.plots
-```
-
-### Create detection variable
+### Detections / Genus
 ```{r}
 rice.prey.genus.detection <-
   rice.prey.genus %>% 
@@ -344,13 +257,9 @@ rice.prey.genus.detection <-
   complete(materialSampleID, genus, eventID, fill = list(Detection = 0, organismQuantity = 0)) 
 ```
 
-#### Number Detection / genus
+#### Number Detection / Genus
 ```{r}
-#| label: Detections-Genus Bar Plot
-#| fig-width: 10
-#| fig-height: 7
-#| out-width: "80%"
-
+#| message: false
 rice.prey.genus.detection.bar <- 
   rice.prey.genus.detection %>% 
   group_by(genus, eventID) %>% 
@@ -358,31 +267,21 @@ rice.prey.genus.detection.bar <-
   ggplot(., aes(x = genus, y = sum_detections, fill = eventID)) +
   geom_col(position = "dodge") + 
   scale_fill_manual(values = c("#1D7874", "#A0BBB5")) +
-  labs(x = NULL, 
-       y = "# Detections",
-       fill = "Primer",
-       title = "Detections") + 
+  labs(x = "Genus", 
+       y = "# Detections") + 
   theme_bw() + 
   theme(axis.text.x = element_text(angle = 45, hjust = 1),
         panel.grid = element_blank(),
-        strip.background = element_rect(fill = "white"),
-        legend.position = "bottom",
-        plot.title = element_text(hjust = 0.5),
+        legend.position = "none",
         text = element_text(size = 18))
-rice.prey.genus.detection.bar
 ```
 
 #### Detection Heatmap
 ```{r}
-#| label: Detections-Genus Heatmap
-#| fig-width: 12
-#| fig-height: 8
-#| column: page-right
-
 rice.prey.genus.detection.heatmap <- 
   rice.prey.genus.detection %>% 
-  pivot_wider(id_cols = c(materialSampleID, genus, Detection),
-              names_from = eventID, values_from = organismQuantity, values_fill = 0) %>% 
+  pivot_wider(id_cols = c(materialSampleID, genus),
+              names_from = eventID, values_from = organismQuantity, values_fill = NA) %>% 
   mutate(Variable = case_when(MiFish > 0 & Riaz == 0 ~ 1,
                               MiFish == 0 & Riaz > 0 ~ 2,
                               MiFish > 0 & Riaz > 0 ~ 3,
@@ -393,19 +292,81 @@ rice.prey.genus.detection.heatmap <-
                     labels = c("None", "MiFish", "Riaz", "Both"),
                     name = "Detection") +
   labs(x = "Sample", 
-       y = NULL,
-       title = "Primer Detections per Genus") +
+       y = NULL) +
   theme_bw() +
   theme(panel.grid = element_blank(), 
         text = element_text(size = 18),
         axis.text.x = element_text(angle = 45, hjust = 1),
-        plot.title = element_text(hjust = 0.5))
-
-rice.prey.genus.detection.heatmap
+        legend.position = "none")
 ```
 
 
+## View Plots
 
+### Summed Raw Read Counts
+```{r}
+#| label: Raw Read Bar Plots
+#| column: page-right
+#| fig-width: 16
+#| fig-height: 8
 
+grid.arrange(arrangeGrob(rice.prey.species.count.bar, rice.prey.genus.count.bar, ncol = 2),
+             arrangeGrob(primer.legend, ncol = 1), 
+             ncol = 1, heights = c(9, 1),
+             top = textGrob("Summed Raw Read Count", gp = gpar(fontsize = 18)))
+```
+
+### Raw Read Distribution
+```{r}
+#| label: Raw Read Box Plots
+#| column: page-right
+#| fig-width: 16
+#| fig-height: 8
+
+grid.arrange(arrangeGrob(rice.prey.species.box.count, rice.prey.genus.box.count, ncol = 2),
+             arrangeGrob(primer.legend, ncol = 1), 
+             ncol = 1, heights = c(9, 1),
+             top = textGrob("Raw Read Distribution", gp = gpar(fontsize = 18)))
+```
+
+### Relative Abundance Distribution
+```{r}
+#| label: Relative Abundance Box Plots
+#| column: page-right
+#| fig-width: 16
+#| fig-height: 8
+
+grid.arrange(arrangeGrob(rice.prey.species.box.relab, rice.prey.genus.box.relab, ncol = 2),
+             arrangeGrob(primer.legend, ncol = 1), 
+             ncol = 1, heights = c(9, 1),
+             top = textGrob("Relative Abundance Distribution", gp = gpar(fontsize = 18)))
+```
+
+### Total Detections
+```{r}
+#| label: Detections Bar Plots
+#| column: page-right
+#| fig-width: 16
+#| fig-height: 8
+
+grid.arrange(arrangeGrob(rice.prey.species.detection.bar, rice.prey.genus.detection.bar, ncol = 2),
+             arrangeGrob(primer.legend, ncol = 1), 
+             ncol = 1, heights = c(9, 1),
+             top = textGrob("Total Detections", gp = gpar(fontsize = 18)))
+```
+
+### Detection Heatmap
+```{r}
+#| label: Detections Heatmaps
+#| column: page-right
+#| fig-width: 16
+#| fig-height: 8
+
+grid.arrange(arrangeGrob(rice.prey.species.detection.heatmap, rice.prey.genus.detection.heatmap, 
+                         ncol = 2, widths = c(10.5, 9)),
+             arrangeGrob(primer.legend, ncol = 1), 
+             ncol = 1, heights = c(9, 1),
+             top = textGrob("Detection Distribution", gp = gpar(fontsize = 18)))
+```
 
 
